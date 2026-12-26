@@ -1,0 +1,50 @@
+name: Update Milo
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      state:
+        description: 'Preview a specific state, or let Milo decide'
+        type: choice
+        default: auto
+        options:
+          - auto
+          - overheat
+          - release
+          - zoomies
+          - sleeping
+          - hibernating
+          - sick
+          - content
+          - hungry
+          - grumpy
+
+permissions:
+  contents: write
+
+concurrency:
+  group: milo-profile
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Milo's animation
+        env:
+          MILO_STATE: ${{ inputs.state || 'auto' }}
+        run: python3 scripts/milo.py --state "$MILO_STATE"
+      - name: Update animation only if it changed
+        run: |
+          git add -- assets/milo.gif
+          if git diff --cached --quiet; then
+            echo "Milo is unchanged."
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "Update Milo's mood"
+            git push
+          fi
